@@ -1,18 +1,28 @@
+FetchContent_Declare(doctest
+    URL https://github.com/doctest/doctest/archive/refs/tags/v2.5.3.tar.gz
+    URL_HASH SHA256=174ebc4e769928959614789c5b4e9c3d0a0f81a62bb608756b127bfebfb21331
+    SYSTEM)
+set(DOCTEST_WITH_TESTS OFF CACHE BOOL "" FORCE)
+set(DOCTEST_NO_INSTALL ON CACHE BOOL "" FORCE)
+FetchContent_MakeAvailable(doctest)
 find_package(Threads REQUIRED)
 
-add_executable(slot_map_tests
-    data_structures/slot_map_tests.cpp
-)
-target_link_libraries(slot_map_tests PRIVATE saa::saa)
-add_test(NAME slot_map_tests COMMAND slot_map_tests)
+# Every header must compile on its own (and survive being included twice).
+set(header_checks "")
+foreach(header IN LISTS LEONLIB_HEADERS)
+    file(RELATIVE_PATH relative "${PROJECT_SOURCE_DIR}/include" "${header}")
+    string(MAKE_C_IDENTIFIER "${relative}" name)
+    set(check "${CMAKE_CURRENT_BINARY_DIR}/header_checks/${name}.cpp")
+    file(CONFIGURE OUTPUT "${check}"
+        CONTENT "#include <${relative}>\n#include <${relative}>\n")
+    list(APPEND header_checks "${check}")
+endforeach()
 
-add_executable(spsc_ring_buffer_tests
-    data_structures/spsc_ring_buffer_tests.cpp
-)
-target_link_libraries(spsc_ring_buffer_tests PRIVATE saa::saa Threads::Threads)
-add_test(NAME spsc_ring_buffer_tests COMMAND spsc_ring_buffer_tests)
+# All *_test.cpp files go into one executable; each TEST_CASE becomes its own CTest test.
+file(GLOB test_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*_test.cpp")
+add_executable(leonlib_tests main.cpp ${test_sources} ${header_checks})
+target_link_libraries(leonlib_tests PRIVATE
+    leonlib::leonlib leonlib_dev doctest::doctest Threads::Threads)
 
-add_executable(segtree_tests data_structures/segtree_tests.cpp)
-target_link_libraries(segtree_tests PRIVATE saa::saa)
-add_test(NAME segtree_tests COMMAND segtree_tests)
-set_tests_properties(segtree_tests PROPERTIES TIMEOUT 5)
+include("${doctest_SOURCE_DIR}/scripts/cmake/doctest.cmake")
+doctest_discover_tests(leonlib_tests)

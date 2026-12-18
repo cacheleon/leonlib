@@ -1,32 +1,71 @@
-name: C++ CI
+name: CI
 
 on:
   push:
   pull_request:
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
+  test:
+    name: test (${{ matrix.os }}, ${{ matrix.cxx }})
+    runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
-        compiler: [g++, clang++]
+        include:
+          - { os: ubuntu-latest, cxx: g++ }
+          - { os: ubuntu-latest, cxx: clang++ }
+          - { os: macos-latest, cxx: clang++ } # arm64: weaker memory model than x86
     steps:
       - uses: actions/checkout@v4
-      - name: Configure
-        run: cmake --preset debug -DCMAKE_CXX_COMPILER=${{ matrix.compiler }}
-      - name: Build
-        run: cmake --build --preset debug --parallel
+      - run: cmake --preset dev -DCMAKE_CXX_COMPILER=${{ matrix.cxx }}
+      - run: cmake --build --preset dev --parallel
+      - run: ctest --preset dev
 
-  tests:
-    runs-on: ubuntu-latest
+  sanitizers:
+    name: ${{ matrix.preset }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
-        compiler: [g++, clang++]
+        preset: [asan, tsan]
+        os: [ubuntu-latest, macos-latest]
     steps:
       - uses: actions/checkout@v4
-      - name: Configure
-        run: cmake --preset debug -DCMAKE_CXX_COMPILER=${{ matrix.compiler }}
-      - name: Build
-        run: cmake --build --preset debug --parallel
-      - name: Test
-        run: ctest --preset debug
+      - name: Let ThreadSanitizer map its shadow memory
+        if: runner.os == 'Linux'
+        run: sudo sysctl vm.mmap_rnd_bits=28
+      - run: cmake --preset ${{ matrix.preset }} -DCMAKE_CXX_COMPILER=clang++
+      - run: cmake --build --preset ${{ matrix.preset }} --parallel
+      - run: ctest --preset ${{ matrix.preset }}
+
+  release:
+    name: release build and benchmarks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake --preset release
+      - run: cmake --build --preset release --parallel
+      - run: ctest --preset release
+      - name: Benchmarks run (numbers from CI machines are not meaningful)
+        run: |
+          for bench in build/release/benchmarks/bench_*; do
+            "$bench" --benchmark_min_time=0.01s
+          done
+
+  consumer:
+    name: use from another project
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: add_subdirectory / FetchContent
+        run: |
+          cmake -S tests/consumer -B build/consumer-subdir -DLEONLIB_SOURCE_DIR="$PWD"
+          cmake --build build/consumer-subdir
+          ctest --test-dir build/consumer-subdir --output-on-failure
+      - name: install + find_package
+        run: |
+          cmake -S . -B build/install -DCMAKE_INSTALL_PREFIX="$PWD/build/prefix" -DLEONLIB_BUILD_TESTS=OFF -DLEONLIB_BUILD_EXAMPLES=OFF
+          cmake --install build/install
+          cmake -S tests/consumer -B build/consumer-installed -DCMAKE_PREFIX_PATH="$PWD/build/prefix"
+          cmake --build build/consumer-installed
+          ctest --test-dir build/consumer-installed --output-on-failure

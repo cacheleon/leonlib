@@ -1,12 +1,12 @@
+set(BENCHMARK_ENABLE_TESTING OFF CACHE BOOL "" FORCE)
+set(BENCHMARK_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
+set(BENCHMARK_ENABLE_WERROR OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(benchmark
+    URL https://github.com/google/benchmark/archive/refs/tags/v1.10.0.tar.gz
+    URL_HASH SHA256=acc5c7c0fbed855c4aaa2d7c3c36fb82b0c15c28f4e151e3f679c2fc0aa404af
+    SYSTEM)
+FetchContent_MakeAvailable(benchmark)
 find_package(Threads REQUIRED)
 
-add_executable(slot_map_benchmarks slot_map_benchmarks.cpp)
-target_link_libraries(slot_map_benchmarks PRIVATE saa::saa benchmark::benchmark)
-
-add_executable(spsc_ring_buffer_benchmarks spsc_ring_buffer_benchmarks.cpp)
-target_link_libraries(spsc_ring_buffer_benchmarks PRIVATE saa::saa benchmark::benchmark Threads::Threads)
-
-if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-    target_compile_options(slot_map_benchmarks PRIVATE -O3)
-    target_compile_options(spsc_ring_buffer_benchmarks PRIVATE -O3)
-endif()
+# Every benchmarks/*.cpp becomes an executable bench_<name>. Build with the release preset.
+leonlib_add_programs(benchmarks "bench_" "*.cpp" benchmark::benchmark_main Threads::Threads)

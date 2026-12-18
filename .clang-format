@@ -2,6 +2,11 @@ BasedOnStyle: LLVM
 Language: Cpp
 Standard: c++20
 IndentWidth: 4
+AccessModifierOffset: -4
 ColumnLimit: 100
 PointerAlignment: Left
 SortIncludes: CaseSensitive
+BreakTemplateDeclarations: Yes
+AllowShortFunctionsOnASingleLine: Inline
+# doctest's TEST_SUITE("...") { ... } is formatted like a namespace (no extra indent).
+NamespaceMacros: [TEST_SUITE]

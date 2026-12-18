@@ -1,45 +1,78 @@
 {
-  "version": 3,
-  "cmakeMinimumRequired": {
-    "major": 3,
-    "minor": 21,
-    "patch": 0
-  },
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 25, "patch": 0 },
   "configurePresets": [
     {
-      "name": "debug",
-      "displayName": "Debug build with tests and examples",
-      "generator": "Unix Makefiles",
-      "binaryDir": "${sourceDir}/build/debug",
+      "name": "base",
+      "hidden": true,
+      "binaryDir": "${sourceDir}/build/${presetName}",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Debug",
-        "BUILD_TESTING": "ON",
-        "SAA_BUILD_EXAMPLES": "ON",
-        "SAA_BUILD_BENCHMARKS": "OFF"
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "LEONLIB_BUILD_TESTS": "ON",
+        "LEONLIB_BUILD_EXAMPLES": "ON",
+        "LEONLIB_WARNINGS_AS_ERRORS": "ON"
       }
     },
     {
-      "name": "benchmarks",
-      "displayName": "Release build with benchmarks",
-      "generator": "Unix Makefiles",
-      "binaryDir": "${sourceDir}/build/benchmarks",
+      "name": "dev",
+      "displayName": "Debug: tests and examples, warnings as errors",
+      "inherits": "base",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+    },
+    {
+      "name": "asan",
+      "displayName": "Debug with AddressSanitizer + UndefinedBehaviorSanitizer",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "LEONLIB_SANITIZERS": "address,undefined"
+      }
+    },
+    {
+      "name": "tsan",
+      "displayName": "ThreadSanitizer (optimised, so races show up like in real builds)",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "LEONLIB_SANITIZERS": "thread"
+      }
+    },
+    {
+      "name": "release",
+      "displayName": "Release: tests, examples and benchmarks",
+      "inherits": "base",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
-        "BUILD_TESTING": "ON",
-        "SAA_BUILD_EXAMPLES": "ON",
-        "SAA_BUILD_BENCHMARKS": "ON"
+        "LEONLIB_BUILD_BENCHMARKS": "ON"
       }
     }
   ],
   "buildPresets": [
-    { "name": "debug", "configurePreset": "debug" },
-    { "name": "benchmarks", "configurePreset": "benchmarks" }
+    { "name": "dev", "configurePreset": "dev" },
+    { "name": "asan", "configurePreset": "asan" },
+    { "name": "tsan", "configurePreset": "tsan" },
+    { "name": "release", "configurePreset": "release" }
   ],
   "testPresets": [
     {
-      "name": "debug",
-      "configurePreset": "debug",
-      "output": { "outputOnFailure": true }
+      "name": "base",
+      "hidden": true,
+      "output": { "outputOnFailure": true },
+      "execution": { "noTestsAction": "error" }
+    },
+    { "name": "dev", "inherits": "base", "configurePreset": "dev" },
+    { "name": "asan", "inherits": "base", "configurePreset": "asan" },
+    { "name": "tsan", "inherits": "base", "configurePreset": "tsan" },
+    { "name": "release", "inherits": "base", "configurePreset": "release" }
+  ],
+  "workflowPresets": [
+    {
+      "name": "dev",
+      "steps": [
+        { "type": "configure", "name": "dev" },
+        { "type": "build", "name": "dev" },
+        { "type": "test", "name": "dev" }
+      ]
     }
   ]
 }

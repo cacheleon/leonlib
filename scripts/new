@@ -1,0 +1,64 @@
+#!/bin/sh
+# usage: scripts/new <name>     e.g. scripts/new fenwick_tree
+# Creates include/leon/<name>.hpp, tests/<name>_test.cpp and examples/<name>.cpp from
+# templates. CMake picks them up automatically: rebuild and they are compiled and tested.
+set -e
+name=$1
+case "$name" in
+    "" | *[!a-z0-9_]* | [0-9_]*)
+        echo "usage: scripts/new <name>   (snake_case, e.g. fenwick_tree)" >&2
+        exit 1 ;;
+esac
+root=$(cd "$(dirname "$0")/.." && pwd)
+header="$root/include/leon/$name.hpp"
+test="$root/tests/${name}_test.cpp"
+example="$root/examples/$name.cpp"
+for f in "$header" "$test" "$example"; do
+    [ ! -e "$f" ] || { echo "already exists: $f" >&2; exit 1; }
+done
+
+cat > "$header" <<EOF
+#pragma once
+
+namespace leon {
+
+/// TODO: what $name is for, its complexity, and anything surprising about it.
+template <typename T>
+class $name {
+public:
+};
+
+} // namespace leon
+EOF
+
+cat > "$test" <<EOF
+#include <leon/$name.hpp>
+
+#include <doctest/doctest.h>
+
+TEST_SUITE("$name") {
+
+TEST_CASE("TODO") {
+    leon::$name<int> value;
+    (void)value;
+    CHECK(true);
+}
+
+} // TEST_SUITE
+EOF
+
+cat > "$example" <<EOF
+// TODO: a short, realistic use of leon::$name.
+#include <leon/$name.hpp>
+
+int main() {
+    leon::$name<int> value;
+    (void)value;
+}
+EOF
+
+echo "created:"
+echo "  include/leon/$name.hpp"
+echo "  tests/${name}_test.cpp"
+echo "  examples/$name.cpp"
+echo "then: cmake --workflow --preset dev"
